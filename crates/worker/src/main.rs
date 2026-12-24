@@ -1,12 +1,40 @@
 use jiff::{Timestamp, Unit};
 use reqwest::ClientBuilder;
-use std::time::{Duration, Instant};
+use std::{
+    fmt,
+    time::{Duration, Instant},
+};
+
+#[derive(Debug)]
+enum ErrorWorker {
+    Timeout,
+    Dns,
+    // Ssl,
+    // Refused,
+    Unknown,
+}
+
+impl std::fmt::Display for ErrorWorker {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        let text = match self {
+            ErrorWorker::Timeout => "timeout",
+            ErrorWorker::Dns => "dns",
+            // ErrorWorker::Refused => "refused",
+            // ErrorWorker::Ssl => "ssl",
+            ErrorWorker::Unknown => "unknown",
+        };
+
+        write!(f, "{text}")
+    }
+}
+
+// impl std::fmt::Display for ErrorWorker {}
 
 #[tokio::main]
 async fn main() {
-    let url = "localhost:9999";
+    let url = "http://localhost:9999";
 
-    let mut error: Option<String> = None;
+    let mut error: Option<ErrorWorker> = None;
 
     let client = ClientBuilder::new()
         .timeout(Duration::from_secs(5))
@@ -26,14 +54,15 @@ async fn main() {
             ms_spent = None;
 
             if e.is_timeout() {
-                error = Some(String::from("timeout"));
+                error = Some(ErrorWorker::Timeout);
             } else if e.is_dns() {
-                error = Some(String::from("dns"));
-            } else if e.is_connect() {
-                // to precise
-                error = Some(String::from("ssl or refused"));
+                error = Some(ErrorWorker::Dns);
+            // TODO LATER, PRETTY HARD
+            // } else if e.is_connect() {
+            //     // to precise
+            //     // seems very hard to do tbh, is it ssl or refused ?
             } else {
-                error = Some(String::from("unknown"));
+                error = Some(ErrorWorker::Unknown);
             }
             println!("{}", e.to_string());
         }
@@ -41,7 +70,7 @@ async fn main() {
 
     match ms_spent {
         Some(duration) => println!("{}ms", duration),
-        _ => ms_spent = None,
+        _ => (),
     }
 
     match error {
