@@ -1,5 +1,5 @@
 use jiff::{Timestamp, Unit};
-use reqwest::ClientBuilder;
+use reqwest::{Client, ClientBuilder};
 use serde::Serialize;
 use std::{
     fmt,
@@ -41,15 +41,18 @@ impl std::fmt::Display for ErrorWorker {
 
 #[tokio::main]
 async fn main() {
-    let url = "https://github.com";
-
-    let mut error: Option<ErrorWorker> = None;
-    let mut http_code: Option<u16> = None;
-
     let client = ClientBuilder::new()
         .timeout(Duration::from_secs(5))
         .build()
         .unwrap();
+
+    let answer = visit_website(&client, 3, "https://github.com").await;
+    println!("{}", serde_json::to_string_pretty(&answer).unwrap());
+}
+
+async fn visit_website(client: &Client, id_url: i32, url: &str) -> JsonAnswer {
+    let mut error: Option<ErrorWorker> = None;
+    let mut http_code: Option<u16> = None;
 
     let current_time = Timestamp::now();
     let start_chrono = Instant::now();
@@ -62,28 +65,29 @@ async fn main() {
         Ok(code) => http_code = Some(code.status().as_u16()),
         Err(e) => {
             ms_spent = None;
-
-            if e.is_timeout() {
-                error = Some(ErrorWorker::Timeout);
-            } else if e.is_dns() {
-                error = Some(ErrorWorker::Dns);
-            // TODO LATER, PRETTY HARD
-            // } else if e.is_connect() {
-            //     // to precise
-            //     // seems very hard to do tbh, is it ssl or refused ?
-            } else {
-                error = Some(ErrorWorker::Unknown);
-            }
+            error = Some(classify_error(e));
         }
     };
     // send the json
-    let answer = JsonAnswer {
-        id_url: 3,
+    JsonAnswer {
+        id_url: id_url,
         utc_time_checked: current_time.round(Unit::Second).unwrap(),
         ms_response_time: ms_spent,
         http_code: http_code,
         error: error,
-    };
+    }
+}
 
-    println!("{}", serde_json::to_string_pretty(&answer).unwrap());
+fn classify_error(error: reqwest::Error) -> ErrorWorker {
+    if error.is_timeout() {
+        ErrorWorker::Timeout
+    } else if error.is_dns() {
+        ErrorWorker::Dns
+    // TODO LATER, PRETTY HARD
+    // } else if e.is_connect() {
+    //     // to precise
+    //     // seems very hard to do tbh, is it ssl or refused ?
+    } else {
+        ErrorWorker::Unknown
+    }
 }
