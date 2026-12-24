@@ -1,17 +1,28 @@
 use jiff::{Timestamp, Unit};
 use reqwest::ClientBuilder;
+use serde::Serialize;
 use std::{
     fmt,
     time::{Duration, Instant},
 };
 
-#[derive(Debug)]
+#[derive(Serialize)]
+#[serde(rename_all(serialize = "snake_case"))]
 enum ErrorWorker {
     Timeout,
     Dns,
     // Ssl,
     // Refused,
     Unknown,
+}
+
+#[derive(Serialize)]
+struct JsonAnswer {
+    id_url: i32,
+    utc_time_checked: Timestamp,
+    ms_response_time: Option<u128>,
+    http_code: Option<u16>,
+    error: Option<ErrorWorker>,
 }
 
 impl std::fmt::Display for ErrorWorker {
@@ -28,13 +39,12 @@ impl std::fmt::Display for ErrorWorker {
     }
 }
 
-// impl std::fmt::Display for ErrorWorker {}
-
 #[tokio::main]
 async fn main() {
-    let url = "http://localhost:9999";
+    let url = "https://github.com";
 
     let mut error: Option<ErrorWorker> = None;
+    let mut http_code: Option<u16> = None;
 
     let client = ClientBuilder::new()
         .timeout(Duration::from_secs(5))
@@ -49,7 +59,7 @@ async fn main() {
     let mut ms_spent = Some(start_chrono.elapsed().as_millis());
 
     match req {
-        Ok(code) => println!("{}", code.status().to_string()),
+        Ok(code) => http_code = Some(code.status().as_u16()),
         Err(e) => {
             ms_spent = None;
 
@@ -64,21 +74,16 @@ async fn main() {
             } else {
                 error = Some(ErrorWorker::Unknown);
             }
-            println!("{}", e.to_string());
         }
     };
-
-    match ms_spent {
-        Some(duration) => println!("{}ms", duration),
-        _ => (),
-    }
-
-    match error {
-        Some(err) => println!("{err}"),
-        None => (),
-    }
-
-    println!("{}", current_time.round(Unit::Second).unwrap().to_string());
-
     // send the json
+    let answer = JsonAnswer {
+        id_url: 3,
+        utc_time_checked: current_time.round(Unit::Second).unwrap(),
+        ms_response_time: ms_spent,
+        http_code: http_code,
+        error: error,
+    };
+
+    println!("{}", serde_json::to_string_pretty(&answer).unwrap());
 }
