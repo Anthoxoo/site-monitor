@@ -1,13 +1,13 @@
 use jiff::{Timestamp, Unit};
 use reqwest::{Client, ClientBuilder};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::{
     fmt,
     time::{Duration, Instant},
 };
 
 #[derive(Serialize)]
-#[serde(rename_all(serialize = "snake_case"))]
+#[serde(rename_all = "snake_case")]
 enum ErrorWorker {
     Timeout,
     Dns,
@@ -17,12 +17,19 @@ enum ErrorWorker {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "snake_case")]
 struct JsonAnswer {
     id_url: i32,
     utc_time_checked: Timestamp,
     ms_response_time: Option<u128>,
     http_code: Option<u16>,
     error: Option<ErrorWorker>,
+}
+
+#[derive(Deserialize)]
+struct Target {
+    id_url: i32,
+    url: String,
 }
 
 impl std::fmt::Display for ErrorWorker {
@@ -46,8 +53,18 @@ async fn main() {
         .build()
         .unwrap();
 
-    let answer = visit_website(&client, 3, "https://github.com").await;
-    println!("{}", serde_json::to_string_pretty(&answer).unwrap());
+    let test_json = r#"[
+        { "id_url": 12, "url": "https://github.com" },
+        { "id_url": 13, "url": "https://youtube.com" }
+    ]"#;
+
+    let list_websites: Vec<Target> = serde_json::from_str(&test_json).unwrap();
+
+    for website in list_websites {
+        let answer = visit_website(&client, website.id_url, &website.url).await;
+
+        println!("{}", serde_json::to_string_pretty(&answer).unwrap());
+    }
 }
 
 async fn visit_website(client: &Client, id_url: i32, url: &str) -> JsonAnswer {
