@@ -8,7 +8,28 @@
 **http_code** (int >= 100)  
 **error** (str)
 
+It will be represented as a list of objects, it'll have at least one element inside.
+```json
+[
+    {
+        "id_url": 3,
+        "utc_time_checked": "2026-12-23T17:20:00Z",
+        "ms_response_time": 124,
+        "http_code": 200,
+        "error": null
+    },
+    {
+        "id_url": 7,
+        "utc_time_checked": "2026-12-25T13:44:25Z",
+        "ms_response_time": null,
+        "http_code": null,
+        "error": "timeout"
+    }
+]
+```
+
 ## more informations
+If one element is incorrect, the api (in java) must answer with a code that is TBD to say that it cannot answer because an element is not valid. Also, the api must not save anything in the db, else, it'll cause trouble for the whole app.
 
 ### id_url
 this **field cannot be null**, it'll contain the **id of the url concerned from the db**.
@@ -86,14 +107,13 @@ This one is **more likely to be null** because the only time something will be i
 **id_url** (int > 0)  
 **url** (str)
 
-Be careful, the worker wants several objects, the list could be empty but we still need those [], then when we'll have some others websites, the worker will want the fields in one object of the list like so :
+Be careful, the worker wants several objects, the list could be empty but we still the '[]', then when we'll have some others websites, the worker will want the fields in one object of the list like so :
 
 ```json
 [
     { "id_url": 3, "url": "https://youtube.com" },
     { "id_url": 4, "url": "https://github.com" }
 ]
-
 ```
 
 ## more informations

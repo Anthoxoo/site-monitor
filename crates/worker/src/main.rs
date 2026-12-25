@@ -1,3 +1,4 @@
+use futures::future::join_all;
 use jiff::{Timestamp, Unit};
 use reqwest::{Client, ClientBuilder};
 use serde::{Deserialize, Serialize};
@@ -60,14 +61,21 @@ async fn main() {
 
     let list_websites: Vec<Target> = serde_json::from_str(&test_json).unwrap();
 
-    for website in list_websites {
-        let answer = visit_website(&client, website.id_url, &website.url).await;
+    if !list_websites.is_empty() {
+        let mut futures_vec = Vec::new();
 
-        println!("{}", serde_json::to_string_pretty(&answer).unwrap());
+        for website in list_websites {
+            futures_vec.push(visit_website(&client, website.id_url, website.url));
+        }
+
+        let answer_vec = join_all(futures_vec).await;
+
+        let final_json = serde_json::to_string_pretty(&answer_vec).unwrap();
+        println!("{final_json}");
     }
 }
 
-async fn visit_website(client: &Client, id_url: i32, url: &str) -> JsonAnswer {
+async fn visit_website(client: &Client, id_url: i32, url: String) -> JsonAnswer {
     let mut error: Option<ErrorWorker> = None;
     let mut http_code: Option<u16> = None;
 
