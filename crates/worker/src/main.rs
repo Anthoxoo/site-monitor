@@ -6,6 +6,9 @@ use std::{
     fmt,
     time::{Duration, Instant},
 };
+use tokio::time;
+
+const INTERVAL_SECS: u64 = 10;
 
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -54,24 +57,30 @@ async fn main() {
         .build()
         .unwrap();
 
+    let mut interval = time::interval(Duration::from_secs(INTERVAL_SECS));
+
     let test_json = r#"[
         { "id_url": 12, "url": "https://github.com" },
         { "id_url": 13, "url": "https://youtube.com" }
     ]"#;
 
-    let list_websites: Vec<Target> = serde_json::from_str(&test_json).unwrap();
+    loop {
+        interval.tick().await;
 
-    if !list_websites.is_empty() {
-        let mut futures_vec = Vec::new();
+        let list_websites: Vec<Target> = serde_json::from_str(&test_json).unwrap();
 
-        for website in list_websites {
-            futures_vec.push(visit_website(&client, website.id_url, website.url));
+        if !list_websites.is_empty() {
+            let mut futures_vec = Vec::new();
+
+            for website in list_websites {
+                futures_vec.push(visit_website(&client, website.id_url, website.url));
+            }
+
+            let answer_vec = join_all(futures_vec).await;
+
+            let final_json = serde_json::to_string_pretty(&answer_vec).unwrap();
+            println!("{final_json}");
         }
-
-        let answer_vec = join_all(futures_vec).await;
-
-        let final_json = serde_json::to_string_pretty(&answer_vec).unwrap();
-        println!("{final_json}");
     }
 }
 
