@@ -1,14 +1,19 @@
-pub fn add(left: u64, right: u64) -> u64 {
-    left + right
+use std::error::Error;
+
+use serde::Deserialize;
+
+const PORT: i32 = 8080;
+
+#[derive(Deserialize, Debug)]
+pub struct Target {
+    pub id_url: i32,
+    pub url: String,
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn it_works() {
-        let result = add(2, 2);
-        assert_eq!(result, 4);
-    }
+pub async fn get_targets() -> Result<Vec<Target>, Box<dyn Error>> {
+    let request = reqwest::get(format!("http://localhost:{PORT}/targetss"))
+        .await?
+        .text()
+        .await?;
+    Ok(serde_json::from_str(&request)?)
 }

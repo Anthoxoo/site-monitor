@@ -1,7 +1,8 @@
+use api_client::{self, get_targets};
 use futures::future::join_all;
 use jiff::{Timestamp, Unit};
 use reqwest::{Client, ClientBuilder};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use std::{
     fmt,
     time::{Duration, Instant},
@@ -30,12 +31,6 @@ struct JsonAnswer {
     error: Option<ErrorWorker>,
 }
 
-#[derive(Deserialize)]
-struct Target {
-    id_url: i32,
-    url: String,
-}
-
 impl std::fmt::Display for ErrorWorker {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         let text = match self {
@@ -59,27 +54,25 @@ async fn main() {
 
     let mut interval = time::interval(Duration::from_secs(INTERVAL_SECS));
 
-    let test_json = r#"[
-        { "id_url": 12, "url": "https://github.com" },
-        { "id_url": 13, "url": "https://youtube.com" }
-    ]"#;
-
     loop {
         interval.tick().await;
 
-        let list_websites: Vec<Target> = serde_json::from_str(&test_json).unwrap();
+        let list_websites = get_targets().await;
+        if let Ok(websites) = list_websites {
+            if !websites.is_empty() {
+                let mut futures_vec = Vec::new();
 
-        if !list_websites.is_empty() {
-            let mut futures_vec = Vec::new();
+                for website in websites {
+                    futures_vec.push(visit_website(&client, website.id_url, website.url));
+                }
 
-            for website in list_websites {
-                futures_vec.push(visit_website(&client, website.id_url, website.url));
+                let answer_vec = join_all(futures_vec).await;
+
+                let final_json = serde_json::to_string_pretty(&answer_vec).unwrap();
+                println!("{final_json}");
             }
-
-            let answer_vec = join_all(futures_vec).await;
-
-            let final_json = serde_json::to_string_pretty(&answer_vec).unwrap();
-            println!("{final_json}");
+        } else {
+            eprintln!("API is off or the adress is wrong.");
         }
     }
 }
