@@ -1,4 +1,4 @@
-use api_client::{self, get_targets};
+use api_client::{self, get_targets, send_json};
 use futures::future::join_all;
 use jiff::{Timestamp, Unit};
 use reqwest::{Client, ClientBuilder};
@@ -57,7 +57,7 @@ async fn main() {
     loop {
         interval.tick().await;
 
-        let list_websites = get_targets().await;
+        let list_websites = get_targets(&client).await;
         if let Ok(websites) = list_websites {
             if !websites.is_empty() {
                 let mut futures_vec = Vec::new();
@@ -69,10 +69,13 @@ async fn main() {
                 let answer_vec = join_all(futures_vec).await;
 
                 let final_json = serde_json::to_string_pretty(&answer_vec).unwrap();
-                println!("{final_json}");
+
+                if let Err(error) = send_json(&client, final_json).await {
+                    eprintln!("{error}");
+                }
             }
         } else {
-            eprintln!("API is off or the adress is wrong.");
+            let _ = list_websites.map_err(|err| eprintln!("{}", err));
         }
     }
 }
