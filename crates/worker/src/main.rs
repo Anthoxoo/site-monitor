@@ -8,6 +8,7 @@ use std::{
     time::{Duration, Instant},
 };
 use tokio::time;
+mod queue;
 
 const INTERVAL_SECS: u64 = 10;
 
