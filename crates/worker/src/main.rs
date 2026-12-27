@@ -1,4 +1,4 @@
-use api_client::{self, get_targets, send_json};
+use api_client::{self, Target, get_targets, send_json};
 use futures::future::join_all;
 use jiff::{Timestamp, Unit};
 use reqwest::{Client, ClientBuilder};
@@ -53,7 +53,8 @@ async fn main() {
         .build()
         .unwrap();
 
-    let mut queue = queue::History::new();
+    let mut queue = queue::History::new(); // contains every JsonAnswer, the new ones like the ones from when the api was off
+    let mut targets: Vec<Target> = Vec::new();
 
     let mut interval = time::interval(Duration::from_secs(INTERVAL_SECS));
 
@@ -62,39 +63,42 @@ async fn main() {
 
         let list_websites = get_targets(&client).await;
         if let Ok(websites) = list_websites {
-            if !websites.is_empty() {
-                let mut futures_vec = Vec::new();
-
-                for website in websites {
-                    futures_vec.push(visit_website(&client, website.id_url, website.url));
-                }
-
-                let answer_vec = join_all(futures_vec).await;
-
-                //putting in the queue in case there is a problem with the api
-                for element in answer_vec {
-                    queue.push(element);
-                }
-
-                // the queue contains every request that came when the api was broken and also the new ones
-                // so we can just gather all that and sent try to send it right away
-                let final_json = serde_json::to_string_pretty(&queue.get_all()).unwrap();
-
-                if let Err(error) = send_json(&client, final_json).await {
-                    // the queue will continue to grow because the api got a problem
-                    eprintln!("{error}");
-                } else {
-                    // the api works (again) so we can clear
-                    queue.clear();
-                }
-            }
+            targets = websites;
         } else {
             let _ = list_websites.map_err(|err| eprintln!("{}", err));
+        }
+
+        //even if the api is off we still send the requests that we remember from the previous times
+        if !targets.is_empty() {
+            let mut futures_vec = Vec::new();
+
+            for website in &targets {
+                futures_vec.push(visit_website(&client, website.id_url, &website.url));
+            }
+
+            let answer_vec = join_all(futures_vec).await;
+
+            //putting in the queue in case there is a problem with the api
+            for element in answer_vec {
+                queue.push(element);
+            }
+
+            // the queue contains every request that came when the api was broken and also the new ones
+            // so we can just gather all that and sent try to send it right away
+            let final_json = serde_json::to_string_pretty(&queue.get_all()).unwrap();
+
+            if let Err(error) = send_json(&client, final_json).await {
+                // the queue will continue to grow because the api got a problem
+                eprintln!("{error}");
+            } else {
+                // the api works (again) so we can clear
+                queue.clear();
+            }
         }
     }
 }
 
-async fn visit_website(client: &Client, id_url: i32, url: String) -> JsonAnswer {
+async fn visit_website(client: &Client, id_url: i32, url: &str) -> JsonAnswer {
     let mut error: Option<ErrorWorker> = None;
     let mut http_code: Option<u16> = None;
 
