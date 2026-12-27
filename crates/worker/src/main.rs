@@ -61,39 +61,43 @@ async fn main() {
     loop {
         interval.tick().await;
 
-        let list_websites = get_targets(&client).await;
-        if let Ok(websites) = list_websites {
-            targets = websites;
-        } else {
-            let _ = list_websites.map_err(|err| eprintln!("{}", err));
-        }
-
-        //even if the api is off we still send the requests that we remember from the previous times
-        if !targets.is_empty() {
-            let mut futures_vec = Vec::new();
-
-            for website in &targets {
-                futures_vec.push(visit_website(&client, website.id_url, &website.url));
-            }
-
-            let answer_vec = join_all(futures_vec).await;
-
-            //putting in the queue in case there is a problem with the api
-            for element in answer_vec {
-                queue.push(element);
-            }
-
-            // the queue contains every request that came when the api was broken and also the new ones
-            // so we can just gather all that and sent try to send it right away
-            let final_json = serde_json::to_string_pretty(&queue.get_all()).unwrap();
-
-            if let Err(error) = send_json(&client, final_json).await {
-                // the queue will continue to grow because the api got a problem
-                eprintln!("{error}");
+        if is_internet_up(&client).await {
+            let list_websites = get_targets(&client).await;
+            if let Ok(websites) = list_websites {
+                targets = websites;
             } else {
-                // the api works (again) so we can clear
-                queue.clear();
+                let _ = list_websites.map_err(|err| eprintln!("{}", err));
             }
+
+            //even if the api is off we still send the requests that we remember from the previous times
+            if !targets.is_empty() {
+                let mut futures_vec = Vec::new();
+
+                for website in &targets {
+                    futures_vec.push(visit_website(&client, website.id_url, &website.url));
+                }
+
+                let answer_vec = join_all(futures_vec).await;
+
+                //putting in the queue in case there is a problem with the api
+                for element in answer_vec {
+                    queue.push(element);
+                }
+
+                // the queue contains every request that came when the api was broken and also the new ones
+                // so we can just gather all that and sent try to send it right away
+                let final_json = serde_json::to_string_pretty(&queue.get_all()).unwrap();
+
+                if let Err(error) = send_json(&client, final_json).await {
+                    // the queue will continue to grow because the api got a problem
+                    eprintln!("{error}");
+                } else {
+                    // the api works (again) so we can clear
+                    queue.clear();
+                }
+            }
+        } else {
+            eprintln!("CAREFUL: Internet is down");
         }
     }
 }
@@ -137,5 +141,14 @@ fn classify_error(error: reqwest::Error) -> ErrorWorker {
     //     // seems very hard to do tbh, is it ssl or refused ?
     } else {
         ErrorWorker::Unknown
+    }
+}
+
+async fn is_internet_up(client: &Client) -> bool {
+    // sends a request to cloudfare dns to check if still have the wifi
+    let request = client.get("https://1.1.1.1").send().await;
+    match request {
+        Ok(_) => true,
+        Err(_) => false,
     }
 }
