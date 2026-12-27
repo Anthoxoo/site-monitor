@@ -16,6 +16,7 @@ pub async fn get_targets(client: &Client) -> Result<Vec<Target>, Box<dyn Error>>
         .get(format!("http://localhost:{PORT}/targets"))
         .send()
         .await?
+        .error_for_status()? // if the api sends back a 400 or 500, it is interpreted as an error and does not go further
         .text()
         .await?;
 
@@ -29,7 +30,8 @@ pub async fn send_json(client: &Client, json: String) -> Result<(), Box<dyn Erro
         .header("Content-Type", "application/json")
         .body(json)
         .send()
-        .await?;
+        .await?
+        .error_for_status()?;
 
     Ok(())
 }

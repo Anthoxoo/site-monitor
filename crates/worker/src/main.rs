@@ -53,6 +53,8 @@ async fn main() {
         .build()
         .unwrap();
 
+    let mut queue = queue::History::new();
+
     let mut interval = time::interval(Duration::from_secs(INTERVAL_SECS));
 
     loop {
@@ -69,10 +71,21 @@ async fn main() {
 
                 let answer_vec = join_all(futures_vec).await;
 
-                let final_json = serde_json::to_string_pretty(&answer_vec).unwrap();
+                //putting in the queue in case there is a problem with the api
+                for element in answer_vec {
+                    queue.push(element);
+                }
+
+                // the queue contains every request that came when the api was broken and also the new ones
+                // so we can just gather all that and sent try to send it right away
+                let final_json = serde_json::to_string_pretty(&queue.get_all()).unwrap();
 
                 if let Err(error) = send_json(&client, final_json).await {
+                    // the queue will continue to grow because the api got a problem
                     eprintln!("{error}");
+                } else {
+                    // the api works (again) so we can clear
+                    queue.clear();
                 }
             }
         } else {
