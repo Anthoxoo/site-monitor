@@ -62,6 +62,7 @@ cargo run -p worker
 | [Reqwest](https://crates.io/crates/reqwest) | HTTP requests |
 | [Serde](https://crates.io/crates/serde) | JSON serialization and deserialization |
 | [Jiff](https://crates.io/crates/jiff) | Dates and times |
+| [Poise](https://crates.io/crates/poise) | Discord bot |
 
 ### Java: API
 
