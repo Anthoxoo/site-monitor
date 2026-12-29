@@ -28,7 +28,17 @@ async fn add(ctx: Context<'_>, website: String) -> Result<(), Error> {
         .header("Content-Type", "application/json")
         .body(serde_json::json!({ "url": website }).to_string())
         .send()
-        .await?;
+        .await;
+
+    let request = match request {
+        Ok(req) => req,
+        Err(err) => {
+            eprintln!("API is propbably off: {err}");
+            ctx.say("The api is off so your request couldn't go further.")
+                .await?;
+            return Ok(());
+        }
+    };
 
     match request.status().as_u16() {
         201 => ctx.say("The website is now under surveillance!").await?,
@@ -57,7 +67,7 @@ async fn main() -> Result<(), Error> {
     let token = std::env::var("DISCORD_TOKEN")?;
 
     let client = ClientBuilder::new()
-        .timeout(Duration::from_secs(3)) // 3 secs is the default discord timeout
+        .timeout(Duration::from_secs(2)) // 3 secs is the default discord timeout
         .build()
         .unwrap();
 
