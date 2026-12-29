@@ -30,3 +30,19 @@ As for the **codes the api must** return back to the bot:
     "url": "https://youtube.com"
 }
 ```
+
+# DELETE /targets/{id_url}
+
+## Fields
+There will be **no field** in this request, the id will be in the **url itself**.
+
+## more informations
+
+### id
+**Cannot be null**, the url will contain the **id** of the webiste to **remove** from the db. The api must return an http code to state what happened from the codes listed below: 
+
+| Meaning | Code |
+|---|---|
+| The website got removed | 200 |
+| The website does not exist in the db | 404 |
+| A problem occured | 500 |

@@ -1,4 +1,4 @@
-use api_client::API_URL;
+use api_client::{API_URL, get_targets};
 use poise::serenity_prelude as serenity;
 use reqwest::{Client, ClientBuilder};
 use std::time::Duration;
@@ -50,6 +50,69 @@ async fn add(ctx: Context<'_>, website: String) -> Result<(), Error> {
         }
         409 => {
             ctx.say("This website is already under surveillance in our database!")
+                .await?
+        }
+        500 => {
+            ctx.say("An error occured during the process between me and the API.")
+                .await?
+        }
+        _ => ctx.say("An unknown error occured.").await?,
+    };
+
+    Ok(())
+}
+
+#[poise::command(slash_command)]
+async fn remove(ctx: Context<'_>, website: String) -> Result<(), Error> {
+    let all_targets = get_targets(&ctx.data().client).await;
+
+    let all_targets = match all_targets {
+        Ok(targets) => targets,
+        Err(err) => {
+            eprintln!("API is propbably off: {err}");
+            ctx.say("The api is off so your request couldn't go further.")
+                .await?;
+            return Ok(());
+        }
+    };
+
+    let targeted_website = all_targets.iter().find(|target| target.url == website);
+
+    let targeted_website = match targeted_website {
+        Some(target) => target,
+        None => {
+            ctx.say("This element is not in our database.").await?;
+            return Ok(());
+        }
+    };
+
+    let request = ctx
+        .data()
+        .client
+        .delete(format!("{API_URL}/targets/{}", targeted_website.id_url))
+        .send()
+        .await;
+
+    let request = match request {
+        Ok(req) => req,
+        Err(err) => {
+            eprintln!("API is propbably off: {err}");
+            ctx.say("The api is off so your request couldn't go further.")
+                .await?;
+            return Ok(());
+        }
+    };
+
+    match request.status().as_u16() {
+        200 => {
+            ctx.say(format!(
+                "The website {} has been removed!",
+                targeted_website.url
+            ))
+            .await?
+        }
+        404 => {
+            ctx.say("This website is not in our database, so we couldn't remove it.")
                 .await?
         }
         500 => {

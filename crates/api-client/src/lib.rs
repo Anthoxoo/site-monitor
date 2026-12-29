@@ -11,7 +11,9 @@ pub struct Target {
     pub url: String,
 }
 
-pub async fn get_targets(client: &Client) -> Result<Vec<Target>, Box<dyn Error>> {
+pub async fn get_targets(
+    client: &Client,
+) -> Result<Vec<Target>, Box<dyn std::error::Error + Send + Sync>> {
     let request = client
         .get(format!("{API_URL}/targets"))
         .send()
