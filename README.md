@@ -15,7 +15,7 @@ A self-hosted uptime monitor. It checks your websites every 10 seconds, stores t
 2. The **API** stores the results and decides whether a website is up or down.
 3. The **bot** lets you manage and query your websites from Discord.
 
-The format of the messages exchanged with the API is described in the [contract](contract/contract.md).
+The format of the messages exchanged with the API and the worker is described in the [worker contract](contract/worker-contract.md), and the format between the API and the discord bot is detailed in the [bot contract](contract/bot-contract.md).
 
 ## Features
 
