@@ -106,13 +106,14 @@ This one is **more likely to be null** because the only time something will be i
 ## Fields
 **id_url** (int > 0)  
 **url** (str)
+**status** (str)
 
 Be careful, the worker wants several objects, the list could be empty but we still the '[]', then when we'll have some others websites, the worker will want the fields in one object of the list like so :
 
 ```json
 [
-    { "id_url": 3, "url": "https://youtube.com" },
-    { "id_url": 4, "url": "https://github.com" }
+    { "id_url": 3, "url": "https://youtube.com", "status": "UP" },
+    { "id_url": 4, "url": "https://github.com", "status": "DOWN" }
 ]
 ```
 
@@ -137,5 +138,16 @@ This field **cannot be null** either and will contain the **url of the website**
 {
     ...,
     "url": "https://youtube.com"
+}
+```
+
+### status
+this **field cannot be null**, it'll contain the **current state of the website: {UP | DOWN | UNKNOWN}**
+
+#### example
+```json
+{
+    ...
+    "status": "UNKNOWN"
 }
 ```

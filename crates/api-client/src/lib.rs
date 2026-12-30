@@ -1,14 +1,23 @@
-use std::error::Error;
-
 use reqwest::Client;
 use serde::Deserialize;
+use serde_json;
+use std::error::Error;
 
 pub const API_URL: &str = "http://localhost:8080";
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "UPPERCASE")]
+pub enum Status {
+    UP,
+    DOWN,
+    UNKNOWN,
+}
 
 #[derive(Deserialize, Debug)]
 pub struct Target {
     pub id_url: i32,
     pub url: String,
+    pub status: Status,
 }
 
 pub async fn get_targets(

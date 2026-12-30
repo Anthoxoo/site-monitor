@@ -46,3 +46,7 @@ There will be **no field** in this request, the id will be in the **url itself**
 | The website got removed | 200 |
 | The website does not exist in the db | 404 |
 | A problem occured | 500 |
+
+# GET /targets/{id_url}
+
+Exact same than in the [worker contract](<worker-contract#GET /targets>) but we add the id right after the '/targets'.
