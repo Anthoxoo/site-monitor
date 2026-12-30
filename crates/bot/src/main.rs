@@ -21,6 +21,8 @@ async fn ping(ctx: Context<'_>) -> Result<(), Error> {
 
 #[poise::command(slash_command)]
 async fn add(ctx: Context<'_>, website: String) -> Result<(), Error> {
+    // if the request is too slow, we might wanna add a ctx.defer()
+
     let request = ctx
         .data()
         .client
@@ -64,6 +66,8 @@ async fn add(ctx: Context<'_>, website: String) -> Result<(), Error> {
 
 #[poise::command(slash_command)]
 async fn remove(ctx: Context<'_>, website: String) -> Result<(), Error> {
+    ctx.defer().await?; // allows us more time because discord has an automatic timeout at 3sec and this grants us a 15min cooldown to answer
+
     let all_targets = get_targets(&ctx.data().client).await;
 
     let all_targets = match all_targets {
